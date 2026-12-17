@@ -23,3 +23,14 @@ export function splitBar(barNode, favoritesName = "Preferiti Arc") {
 export function unpinnedTabs(tabs, linkedTabIds) {
   return tabs.filter((t) => !linkedTabIds.has(t.id));
 }
+
+// Every URL node under `nodes`, depth-first, in bookmark order.
+export function flattenLinks(nodes) {
+  const out = [];
+  const walk = (n) => {
+    if (n.url) out.push(n);
+    for (const c of n.children || []) walk(c);
+  };
+  (nodes || []).forEach(walk);
+  return out;
+}

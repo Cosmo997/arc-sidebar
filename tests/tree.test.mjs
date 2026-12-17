@@ -37,3 +37,11 @@ test("unpinned tabs", () => {
   const tabs = [{ id: 1 }, { id: 2 }, { id: 3 }];
   assert.deepEqual(unpinnedTabs(tabs, new Set([2])).map((t) => t.id), [1, 3]);
 });
+
+test("flattenLinks walks folders", async () => {
+  const { flattenLinks } = await import("../extension/lib/tree.js");
+  const A = url("A"), C = url("C"), E = url("E"), D = url("D");
+  const tree = [A, folder("W", [C, folder("Z", [E])]), D];
+  assert.deepEqual(flattenLinks(tree), [A, C, E, D]);
+  assert.deepEqual(flattenLinks([]), []);
+});
