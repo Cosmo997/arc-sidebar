@@ -86,3 +86,7 @@ docs/               design notes and plans
 ## Credits
 
 Inspired by the sidebar of [Arc](https://arc.net). Not affiliated with or endorsed by The Browser Company or BrowserOS.
+
+## License
+
+[MIT](LICENSE)
