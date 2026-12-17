@@ -10,11 +10,13 @@ Muoversi nella sidebar da tastiera, come in Arc: aprire un preferito con Ctrl+nu
   - Le frecce su e giù spostano la selezione, il primo risultato è già selezionato.
   - Invio: se il risultato è una tab ci va, se è un bookmark usa la stessa logica del clic. Poi la finestra di ricerca si chiude.
   - Esc, oppure un clic fuori (la finestra perde il focus), chiude senza fare nulla.
+- **Cmd+S apre e chiude il pannello**: stesso effetto del clic sull'icona dell'estensione.
 
 ## Non-obiettivi
 - Ricerca nel web o nella cronologia quando non ci sono risultati.
 - Lato del pannello e larghezza minima: li decide il browser. Il lato si cambia in Impostazioni → Aspetto; la larghezza minima va eventualmente chiesta a BrowserOS.
 - Campo di ricerca dentro il pannello laterale.
+- Togliere l'intestazione del pannello (titolo "Arc Sidebar", pulsante pin, X di chiusura): la disegna il browser, non l'estensione, e nessuna API la nasconde. Da aggiungere alla richiesta a BrowserOS.
 
 ## Anti-obiettivi
 - La ricerca non modifica mai bookmark o collegamenti, salvo quello che già fa l'apertura di un bookmark.
@@ -31,7 +33,8 @@ Muoversi nella sidebar da tastiera, come in Arc: aprire un preferito con Ctrl+nu
 3. **Finestra separata stile Spotlight** (scelta dall'utente): focus sicuro, si chiude da sola dopo Invio, ricorda il command bar di Arc. Il compromesso è che si apre un po' più lentamente ed è una finestra vera, con la sua barra del titolo.
 
 ## Decisioni mie (correggibili)
-- Scorciatoie predefinite: Ctrl+1, Ctrl+2, Ctrl+3 e la ricerca su Ctrl+Space (Mac: MacCtrl+Space). Ctrl+4…9 si assegnano a mano. Se Ctrl+Space va in conflitto con il cambio della lingua di macOS, si passa ad Alt+Space.
+- Scorciatoie predefinite (4 posti): Cmd+S per il pannello, Ctrl+Space per la ricerca (Mac: MacCtrl+Space), Ctrl+1 e Ctrl+2. Ctrl+3…9 si assegnano a mano.
+- Cmd+S: prima prova con il comando standard `_execute_action`, che con `openPanelOnActionClick` già attivo dovrebbe aprire e chiudere il pannello. Se chiude soltanto o non scavalca il "Salva pagina" del browser, ripiego: comando proprio che apre con `sidePanel.open` e chiude chiedendo al pannello aperto di fare `window.close()`. Cmd+S sostituisce "Salva pagina con nome" del browser. Se Ctrl+Space va in conflitto con il cambio della lingua di macOS, si passa ad Alt+Space.
 - Ordine dei risultati: prima le tab aperte, poi i Preferiti, poi i Pinned. Se un bookmark è già aperto in una tab collegata, compare una volta sola, come bookmark con il pallino "aperto".
 - Dimensione della finestra: circa 560×380, al centro della finestra del browser da cui è stata aperta.
 - La logica di filtro e ordinamento va in `extension/lib/` con test, come `links.js` e `tree.js`.
