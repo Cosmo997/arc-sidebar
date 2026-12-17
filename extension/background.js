@@ -1,4 +1,5 @@
 import { LinkMap } from "./lib/links.js";
+import { favoriteIndex, favoriteAt } from "./lib/commands.js";
 
 const BAR_ID = "1";
 
@@ -130,6 +131,25 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     .then((res) => sendResponse(res))
     .catch((err) => sendResponse({ error: String((err && err.message) || err) }));
   return true;
+});
+
+async function openFavorite(n, tab) {
+  const [bar] = await chrome.bookmarks.getSubTree(BAR_ID);
+  const fav = favoriteAt(bar, n);
+  if (!fav) return;
+  const windowId = tab?.windowId ?? (await chrome.windows.getLastFocused()).id;
+  await openOnce({ bookmarkId: fav.id, windowId });
+}
+
+const commands = {};
+
+chrome.commands.onCommand.addListener((command, tab) => {
+  const n = favoriteIndex(command);
+  const run = n >= 0 ? () => openFavorite(n, tab) : commands[command];
+  if (!run) return;
+  Promise.resolve()
+    .then(run)
+    .catch((err) => console.error("[arc-sidebar]", err));
 });
 
 chrome.tabs.onRemoved.addListener(async (tabId) => {

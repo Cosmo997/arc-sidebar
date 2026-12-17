@@ -3,7 +3,13 @@
   "name": "Arc Sidebar",
   "version": "0.1.0",
   "description": "Arc-style sidebar: favorites, pinned bookmark folders linked to tabs, and open tabs.",
-  "permissions": ["sidePanel", "bookmarks", "tabs", "storage", "favicon"],
+  "permissions": [
+    "sidePanel",
+    "bookmarks",
+    "tabs",
+    "storage",
+    "favicon"
+  ],
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -23,5 +29,49 @@
     "16": "icons/icon-16.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+S",
+        "mac": "Command+S"
+      },
+      "description": "Open or close the sidebar"
+    },
+    "open-favorite-1": {
+      "description": "Open favorite 1",
+      "suggested_key": {
+        "default": "Ctrl+1",
+        "mac": "MacCtrl+1"
+      }
+    },
+    "open-favorite-2": {
+      "description": "Open favorite 2",
+      "suggested_key": {
+        "default": "Ctrl+2",
+        "mac": "MacCtrl+2"
+      }
+    },
+    "open-favorite-3": {
+      "description": "Open favorite 3"
+    },
+    "open-favorite-4": {
+      "description": "Open favorite 4"
+    },
+    "open-favorite-5": {
+      "description": "Open favorite 5"
+    },
+    "open-favorite-6": {
+      "description": "Open favorite 6"
+    },
+    "open-favorite-7": {
+      "description": "Open favorite 7"
+    },
+    "open-favorite-8": {
+      "description": "Open favorite 8"
+    },
+    "open-favorite-9": {
+      "description": "Open favorite 9"
+    }
   }
 }
