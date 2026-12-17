@@ -133,19 +133,66 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
   return true;
 });
 
+// The browser window a shortcut was pressed in. A shortcut pressed in the
+// search popup (or another non-normal window) targets the last normal window.
+async function sourceWindow(tab) {
+  if (tab?.windowId !== undefined) {
+    try {
+      const w = await chrome.windows.get(tab.windowId);
+      if (w.type === "normal") return w;
+    } catch {
+      // Window gone: fall through.
+    }
+  }
+  return chrome.windows.getLastFocused({ windowTypes: ["normal"] });
+}
+
 async function openFavorite(n, tab) {
   const [bar] = await chrome.bookmarks.getSubTree(BAR_ID);
   const fav = favoriteAt(bar, n);
   if (!fav) return;
-  const windowId = tab?.windowId ?? (await chrome.windows.getLastFocused()).id;
+  const { id: windowId } = await sourceWindow(tab);
   await openOnce({ bookmarkId: fav.id, windowId });
 }
 
-const commands = {};
+const SEARCH_W = 560;
+const SEARCH_H = 380;
+
+// The search shortcut opens the search window, or closes it if it is open.
+async function toggleSearch(tab) {
+  const { searchWindowId } = await chrome.storage.session.get("searchWindowId");
+  if (searchWindowId !== undefined) {
+    try {
+      await chrome.windows.remove(searchWindowId);
+      return;
+    } catch {
+      // Already gone: open a new one.
+    }
+  }
+  const src = await sourceWindow(tab);
+  const win = await chrome.windows.create({
+    url: chrome.runtime.getURL("search/search.html?windowId=" + src.id),
+    type: "popup",
+    width: SEARCH_W,
+    height: SEARCH_H,
+    left: Math.round((src.left ?? 0) + ((src.width ?? SEARCH_W) - SEARCH_W) / 2),
+    top: Math.round((src.top ?? 0) + ((src.height ?? SEARCH_H) - SEARCH_H) / 2),
+    focused: true,
+  });
+  await chrome.storage.session.set({ searchWindowId: win.id });
+}
+
+chrome.windows.onRemoved.addListener(async (windowId) => {
+  const { searchWindowId } = await chrome.storage.session.get("searchWindowId");
+  if (searchWindowId === windowId) await chrome.storage.session.remove("searchWindowId");
+});
+
+const commands = { "open-search": (tab) => toggleSearch(tab) };
 
 chrome.commands.onCommand.addListener((command, tab) => {
   const n = favoriteIndex(command);
-  const run = n >= 0 ? () => openFavorite(n, tab) : commands[command];
+  const handler = commands[command];
+  const run = n >= 0 ? () => openFavorite(n, tab) : handler && (() => handler(tab));
   if (!run) return;
   Promise.resolve()
     .then(run)

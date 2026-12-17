@@ -72,6 +72,13 @@
     },
     "open-favorite-9": {
       "description": "Open favorite 9"
+    },
+    "open-search": {
+      "suggested_key": {
+        "default": "Ctrl+Space",
+        "mac": "MacCtrl+Space"
+      },
+      "description": "Quick search"
     }
   }
 }
