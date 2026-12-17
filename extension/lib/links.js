@@ -35,6 +35,17 @@ export class LinkMap {
     return Object.fromEntries(this.map);
   }
 
+  // Links a tab (e.g. one restored with Cmd+Shift+T) to the first unlinked
+  // bookmark with the same normalized URL. Returns the bookmark id, if any.
+  linkByUrl(tab, bookmarks) {
+    if (!tab.url || this.bookmarkFor(tab.id) !== undefined) return undefined;
+    const nu = normalizeUrl(tab.url);
+    const b = bookmarks.find((b) => this.tabFor(b.id) === undefined && normalizeUrl(b.url) === nu);
+    if (!b) return undefined;
+    this.link(b.id, tab.id);
+    return b.id;
+  }
+
   static rebuild(tabs, bookmarks) {
     const m = new LinkMap();
     const used = new Set();

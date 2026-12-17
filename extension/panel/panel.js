@@ -140,7 +140,7 @@ function renderNode(node, state) {
   row.appendChild(el("span", "chevron"));
   row.appendChild(el("span", "title", node.title || "Untitled"));
   row.addEventListener("click", () => {
-    setExpanded(node.id, !isOpen);
+    setExpanded(node.id, !expanded.has(node.id));
     scheduleRender();
   });
   makeDropTarget(row, () => node.id);
@@ -224,10 +224,37 @@ async function render() {
   favoritesFolderId = favFolder ? favFolder.id : null;
 }
 
+// Re-rendering replaces the DOM: never do it mid-click or mid-drag, or the
+// mouseup/drop lands on a detached node. Defer until the pointer is released.
 let timer = null;
+let pointerDown = false;
+let dragging = false;
+let pending = false;
 function scheduleRender() {
+  if (pointerDown || dragging) {
+    pending = true;
+    return;
+  }
   clearTimeout(timer);
   timer = setTimeout(() => act(render()), 50);
+}
+function release() {
+  if (!pointerDown && !dragging && pending) {
+    pending = false;
+    scheduleRender();
+  }
+}
+const later = (fn) => () => setTimeout(fn, 0); // let click/drop handlers run first
+document.addEventListener("pointerdown", () => (pointerDown = true), true);
+document.addEventListener("pointerup", later(() => { pointerDown = false; release(); }), true);
+document.addEventListener("pointercancel", () => { pointerDown = false; release(); }, true);
+document.addEventListener("dragstart", () => (dragging = true), true);
+document.addEventListener("dragend", later(() => { dragging = false; release(); }), true);
+
+const VISIBLE_TAB_FIELDS = ["title", "url", "favIconUrl", "pinned"];
+function onTabUpdated(_tabId, changeInfo, tab) {
+  if (tab.windowId !== windowId) return;
+  if (VISIBLE_TAB_FIELDS.some((k) => k in changeInfo)) scheduleRender();
 }
 
 async function init() {
@@ -244,10 +271,11 @@ async function init() {
       scheduleRender();
     }
   });
-  for (const ev of ["onCreated", "onRemoved", "onUpdated", "onActivated"]) {
+  for (const ev of ["onCreated", "onRemoved", "onActivated", "onMoved", "onAttached", "onDetached"]) {
     chrome.tabs[ev].addListener(scheduleRender);
   }
-  for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved"]) {
+  chrome.tabs.onUpdated.addListener(onTabUpdated);
+  for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered", "onImportEnded"]) {
     chrome.bookmarks[ev].addListener(scheduleRender);
   }
   makeDropTarget($favorites, () => favoritesFolderId);

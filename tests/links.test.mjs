@@ -59,3 +59,15 @@ test("duplicate urls", () => {
   assert.equal(two.tabFor("b1"), 1);
   assert.equal(two.tabFor("b2"), 2);
 });
+
+test("linkByUrl links a restored tab to the first unlinked matching bookmark", () => {
+  const bms = [{ id: "b1", url: "https://x.com" }, { id: "b2", url: "https://x.com/" }, { id: "b3", url: "https://y.com" }];
+  const m = new LinkMap({ b1: 5 });
+  assert.equal(m.linkByUrl({ id: 7, url: "https://X.com/#z" }, bms), "b2");
+  assert.equal(m.tabFor("b2"), 7);
+  assert.equal(m.tabFor("b1"), 5);
+  assert.equal(m.linkByUrl({ id: 8, url: "https://x.com" }, bms), undefined);
+  assert.equal(m.linkByUrl({ id: 5, url: "https://y.com" }, bms), undefined, "already linked tab stays");
+  assert.equal(m.tabFor("b1"), 5);
+  assert.equal(m.linkByUrl({ id: 9, url: "" }, bms), undefined);
+});

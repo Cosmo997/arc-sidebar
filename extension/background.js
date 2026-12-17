@@ -97,7 +97,9 @@ async function close({ bookmarkId }) {
 
 async function pinTab({ tabId, parentId, index }) {
   const tab = await chrome.tabs.get(tabId);
-  const props = { parentId, title: tab.title || tab.url, url: tab.url || tab.pendingUrl };
+  const url = tab.url || tab.pendingUrl;
+  if (!url) throw new Error("tab has no url yet");
+  const props = { parentId, title: tab.title || url, url };
   if (index !== undefined) props.index = index;
   const bookmark = await chrome.bookmarks.create(props);
   const map = await getLinks();
@@ -135,6 +137,14 @@ chrome.tabs.onRemoved.addListener(async (tabId) => {
   if (map.bookmarkFor(tabId) === undefined) return;
   map.unlinkTab(tabId);
   await commit(map);
+});
+
+// Tabs restored with Cmd+Shift+T or "reopen window" get new ids: relink them.
+chrome.tabs.onCreated.addListener(async (tab) => {
+  const url = tab.url || tab.pendingUrl;
+  if (!url) return;
+  const [map, bookmarks] = await Promise.all([getLinks(), barBookmarks()]);
+  if (map.linkByUrl({ id: tab.id, url }, bookmarks) !== undefined) await commit(map);
 });
 
 chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
