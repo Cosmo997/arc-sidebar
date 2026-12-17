@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildEntries, filterEntries, displayHost, sectionLabel } from "../extension/lib/search.js";
+import { buildEntries, filterEntries, displayHost, sectionLabel, keyAction, parseWindowId } from "../extension/lib/search.js";
 
 const bm = (id, title = id, u = `https://${id.toLowerCase()}.com/`) => ({ id, title, url: u });
 const folder = (id, children) => ({ id, title: id, children });
@@ -75,4 +75,26 @@ test("sectionLabel names each group", () => {
   assert.equal(sectionLabel({ type: "tab" }), "Open tabs");
   assert.equal(sectionLabel({ type: "bookmark", section: "favorite" }), "Favorites");
   assert.equal(sectionLabel({ type: "bookmark", section: "pinned" }), "Pinned");
+});
+
+test("keyAction maps keys", async () => {
+  assert.equal(keyAction({ key: "ArrowDown" }), "down");
+  assert.equal(keyAction({ key: "ArrowUp" }), "up");
+  assert.equal(keyAction({ key: "Enter" }), "choose");
+  assert.equal(keyAction({ key: "Escape" }), "close");
+  assert.equal(keyAction({ key: "a" }), null);
+});
+
+test("keyAction ignores keys during IME composition", async () => {
+  assert.equal(keyAction({ key: "Enter", isComposing: true }), null);
+  assert.equal(keyAction({ key: "Escape", isComposing: true }), null);
+  assert.equal(keyAction({ key: "Process", keyCode: 229 }), null);
+});
+
+test("parseWindowId reads a valid id only", async () => {
+  assert.equal(parseWindowId("?windowId=42"), 42);
+  assert.equal(parseWindowId(""), undefined);
+  assert.equal(parseWindowId("?windowId="), undefined);
+  assert.equal(parseWindowId("?windowId=abc"), undefined);
+  assert.equal(parseWindowId("?windowId=-1"), undefined);
 });

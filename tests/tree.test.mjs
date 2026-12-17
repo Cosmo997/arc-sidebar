@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeUrl, splitBar, unpinnedTabs } from "../extension/lib/tree.js";
+import { normalizeUrl, splitBar, unpinnedTabs, flattenLinks } from "../extension/lib/tree.js";
 
 const url = (id, u = `https://${id}.com/`) => ({ id, title: id, url: u });
 const folder = (id, children) => ({ id, title: id, children });
@@ -39,7 +39,6 @@ test("unpinned tabs", () => {
 });
 
 test("flattenLinks walks folders", async () => {
-  const { flattenLinks } = await import("../extension/lib/tree.js");
   const A = url("A"), C = url("C"), E = url("E"), D = url("D");
   const tree = [A, folder("W", [C, folder("Z", [E])]), D];
   assert.deepEqual(flattenLinks(tree), [A, C, E, D]);

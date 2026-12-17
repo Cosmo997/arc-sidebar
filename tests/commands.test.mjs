@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { favoriteIndex, favoriteAt } from "../extension/lib/commands.js";
+import { favoriteIndex, favoriteAt, singleFlight } from "../extension/lib/commands.js";
 
 const url = (id) => ({ id, title: id, url: `https://${id}.com/` });
 const folder = (id, children) => ({ id, title: id, children });
@@ -28,4 +28,28 @@ test("favoriteAt out of range", () => {
   assert.equal(favoriteAt(bar, 2), undefined);
   assert.equal(favoriteAt({ id: "1", children: [D] }, 0), undefined);
   assert.equal(favoriteAt(null, 0), undefined);
+});
+
+test("singleFlight ignores calls while one is running", async () => {
+  let calls = 0;
+  let release;
+  const f = singleFlight(() => { calls++; return new Promise((r) => (release = r)); });
+  const first = f();
+  const second = f();
+  assert.equal(calls, 1);
+  release();
+  await first;
+  await second;
+  const third = f();
+  assert.equal(calls, 2);
+  release();
+  await third;
+});
+
+test("singleFlight recovers after a rejection", async () => {
+  let calls = 0;
+  const f = singleFlight(async () => { calls++; throw new Error("boom"); });
+  await assert.rejects(f());
+  await assert.rejects(f());
+  assert.equal(calls, 2);
 });

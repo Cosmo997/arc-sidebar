@@ -1,9 +1,10 @@
-import { buildEntries, filterEntries, displayHost, sectionLabel } from "../lib/search.js";
+import { buildEntries, filterEntries, displayHost, sectionLabel, keyAction, parseWindowId } from "../lib/search.js";
 
 const BAR_ID = "1";
 const $q = document.getElementById("q");
 const $results = document.getElementById("results");
-const windowId = Number(new URLSearchParams(location.search).get("windowId"));
+// Set in init(): from the URL, or the last normal window if the page was opened by hand.
+let windowId = parseWindowId(location.search);
 
 let entries = [];
 let shown = [];
@@ -98,13 +99,18 @@ async function choose() {
 }
 
 $q.addEventListener("input", update);
+const KEY_HANDLERS = {
+  down: () => move(1),
+  up: () => move(-1),
+  choose: () => choose(),
+  close: () => window.close(),
+};
+
 document.addEventListener("keydown", (ev) => {
-  if (ev.key === "ArrowDown") move(1);
-  else if (ev.key === "ArrowUp") move(-1);
-  else if (ev.key === "Enter") choose();
-  else if (ev.key === "Escape") window.close();
-  else return;
+  const action = keyAction(ev);
+  if (!action) return;
   ev.preventDefault();
+  KEY_HANDLERS[action]();
 });
 window.addEventListener("blur", () => {
   if (!done) window.close();
@@ -112,6 +118,9 @@ window.addEventListener("blur", () => {
 
 async function init() {
   $q.focus();
+  if (windowId === undefined) {
+    windowId = (await chrome.windows.getLastFocused({ windowTypes: ["normal"] })).id;
+  }
   let bar = null;
   try {
     [bar] = await chrome.bookmarks.getSubTree(BAR_ID);
@@ -130,4 +139,7 @@ async function init() {
   update();
 }
 
-init().catch(log);
+init().catch((err) => {
+  log(err);
+  update(); // show "No results" rather than an empty window
+});

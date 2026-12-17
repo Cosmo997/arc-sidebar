@@ -1,5 +1,5 @@
 import { LinkMap } from "./lib/links.js";
-import { favoriteIndex, favoriteAt } from "./lib/commands.js";
+import { favoriteIndex, favoriteAt, singleFlight } from "./lib/commands.js";
 
 const BAR_ID = "1";
 
@@ -148,7 +148,12 @@ async function sourceWindow(tab) {
 }
 
 async function openFavorite(n, tab) {
-  const [bar] = await chrome.bookmarks.getSubTree(BAR_ID);
+  let bar = null;
+  try {
+    [bar] = await chrome.bookmarks.getSubTree(BAR_ID);
+  } catch {
+    return; // No bookmarks bar: nothing to open.
+  }
   const fav = favoriteAt(bar, n);
   if (!fav) return;
   const { id: windowId } = await sourceWindow(tab);
@@ -187,7 +192,11 @@ chrome.windows.onRemoved.addListener(async (windowId) => {
   if (searchWindowId === windowId) await chrome.storage.session.remove("searchWindowId");
 });
 
-const commands = { "open-search": (tab) => toggleSearch(tab) };
+// A second press while the window is still being opened or closed is dropped,
+// so a fast double press never opens two search windows.
+const toggleSearchOnce = singleFlight(toggleSearch);
+
+const commands = { "open-search": (tab) => toggleSearchOnce(tab) };
 
 chrome.commands.onCommand.addListener((command, tab) => {
   const n = favoriteIndex(command);

@@ -50,3 +50,18 @@ const SECTION_LABELS = { favorite: "Favorites", pinned: "Pinned" };
 export function sectionLabel(entry) {
   return entry.type === "tab" ? "Open tabs" : SECTION_LABELS[entry.section];
 }
+
+const KEY_ACTIONS = { ArrowDown: "down", ArrowUp: "up", Enter: "choose", Escape: "close" };
+
+// What a keydown does in the search window. Keys that belong to an IME
+// composition (e.g. the Enter that confirms Japanese input) do nothing.
+export function keyAction(ev) {
+  if (ev.isComposing || ev.keyCode === 229) return null;
+  return KEY_ACTIONS[ev.key] || null;
+}
+
+export function parseWindowId(search) {
+  const raw = new URLSearchParams(search).get("windowId");
+  if (!raw || !/^\d+$/.test(raw)) return undefined;
+  return Number(raw);
+}
