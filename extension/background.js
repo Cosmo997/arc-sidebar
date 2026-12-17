@@ -1,0 +1,170 @@
+import { LinkMap } from "./lib/links.js";
+
+const BAR_ID = "1";
+
+// The worker can be killed at any time: state lives in storage.session and is
+// loaded lazily (once per worker lifetime) by every handler before use.
+let linksPromise = null;
+
+function getLinks() {
+  if (!linksPromise) {
+    linksPromise = loadLinks().catch((err) => {
+      linksPromise = null;
+      throw err;
+    });
+  }
+  return linksPromise;
+}
+
+async function loadLinks() {
+  const { links } = await chrome.storage.session.get("links");
+  if (links) return new LinkMap(links);
+  const [tabs, bookmarks] = await Promise.all([chrome.tabs.query({}), barBookmarks()]);
+  const map = LinkMap.rebuild(
+    tabs.map((t) => ({ id: t.id, url: t.url || t.pendingUrl || "" })),
+    bookmarks
+  );
+  await chrome.storage.session.set({ links: map.toJSON() });
+  return map;
+}
+
+async function barBookmarks() {
+  let roots;
+  try {
+    roots = await chrome.bookmarks.getSubTree(BAR_ID);
+  } catch {
+    return [];
+  }
+  const out = [];
+  const walk = (node) => {
+    if (node.url) out.push({ id: node.id, url: node.url });
+    for (const c of node.children || []) walk(c);
+  };
+  roots.forEach(walk);
+  return out;
+}
+
+async function commit(map) {
+  await chrome.storage.session.set({ links: map.toJSON() });
+  // No panel open => "Receiving end does not exist"; that is fine.
+  chrome.runtime.sendMessage({ type: "linksChanged" }).catch(() => {});
+}
+
+async function tabExists(tabId) {
+  try {
+    return await chrome.tabs.get(tabId);
+  } catch {
+    return null;
+  }
+}
+
+async function open({ bookmarkId, windowId }) {
+  const map = await getLinks();
+  const linked = map.tabFor(bookmarkId);
+  if (linked !== undefined) {
+    const tab = await tabExists(linked);
+    if (tab) {
+      await chrome.tabs.update(tab.id, { active: true });
+      await chrome.windows.update(tab.windowId, { focused: true });
+      return { tabId: tab.id };
+    }
+    map.unlinkTab(linked);
+  }
+  const [bookmark] = await chrome.bookmarks.get(bookmarkId);
+  if (!bookmark || !bookmark.url) throw new Error("bookmark has no url");
+  const createProps = { url: bookmark.url, active: true };
+  if (windowId !== undefined) createProps.windowId = windowId;
+  const tab = await chrome.tabs.create(createProps);
+  map.link(bookmarkId, tab.id);
+  await commit(map);
+  if (windowId !== undefined) await chrome.windows.update(windowId, { focused: true });
+  return { tabId: tab.id };
+}
+
+async function close({ bookmarkId }) {
+  const map = await getLinks();
+  const tabId = map.tabFor(bookmarkId);
+  if (tabId === undefined) return {};
+  map.unlinkTab(tabId);
+  await commit(map);
+  try {
+    await chrome.tabs.remove(tabId);
+  } catch {
+    // Tab already gone.
+  }
+  return {};
+}
+
+async function pinTab({ tabId, parentId, index }) {
+  const tab = await chrome.tabs.get(tabId);
+  const props = { parentId, title: tab.title || tab.url, url: tab.url || tab.pendingUrl };
+  if (index !== undefined) props.index = index;
+  const bookmark = await chrome.bookmarks.create(props);
+  const map = await getLinks();
+  map.link(bookmark.id, tabId);
+  await commit(map);
+  return { bookmarkId: bookmark.id };
+}
+
+// A double click must not open two tabs for one bookmark.
+const opening = new Map();
+function openOnce(msg) {
+  const key = msg.bookmarkId;
+  if (!opening.has(key)) opening.set(key, open(msg).finally(() => opening.delete(key)));
+  return opening.get(key);
+}
+
+const handlers = {
+  open: openOnce,
+  close,
+  pinTab,
+  getLinks: async () => (await getLinks()).toJSON(),
+};
+
+chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+  const handler = msg && handlers[msg.type];
+  if (!handler) return false;
+  handler(msg)
+    .then((res) => sendResponse(res))
+    .catch((err) => sendResponse({ error: String((err && err.message) || err) }));
+  return true;
+});
+
+chrome.tabs.onRemoved.addListener(async (tabId) => {
+  const map = await getLinks();
+  if (map.bookmarkFor(tabId) === undefined) return;
+  map.unlinkTab(tabId);
+  await commit(map);
+});
+
+chrome.tabs.onReplaced.addListener(async (addedTabId, removedTabId) => {
+  const map = await getLinks();
+  if (map.bookmarkFor(removedTabId) === undefined) return;
+  map.replaceTab(removedTabId, addedTabId);
+  await commit(map);
+});
+
+// A bookmark deleted in the bookmark manager must not keep its tab hidden.
+chrome.bookmarks.onRemoved.addListener(async (_id, removeInfo) => {
+  const map = await getLinks();
+  const ids = [];
+  const walk = (node) => {
+    ids.push(node.id);
+    for (const c of node.children || []) walk(c);
+  };
+  walk(removeInfo.node);
+  let changed = false;
+  for (const id of ids) {
+    const tabId = map.tabFor(id);
+    if (tabId !== undefined) {
+      map.unlinkTab(tabId);
+      changed = true;
+    }
+  }
+  if (changed) await commit(map);
+});
+
+chrome.runtime.onInstalled.addListener(() => {
+  chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
+});
+chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: true }).catch(() => {});
