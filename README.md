@@ -14,7 +14,7 @@ An Arc-style sidebar for [BrowserOS](https://github.com/browseros-ai/BrowserOS) 
 - **Pinned**: every other folder and link in your bookmarks bar, as a collapsible tree.
 - **Open tabs**: the tabs in this window that are not linked to a pinned item.
 - **Pinned items behave like Arc's.** Click one to open it, or to jump to its tab if it is already open. An open item is highlighted and has an × that closes the tab but keeps the bookmark. The link survives navigation inside the tab.
-- **Drag a tab into a folder** (or onto Favorites) to save it there.
+- **Drag to save.** Drop a tab from the panel, or a link from a page or the address bar, onto a folder or onto the Favorites row at the top.
 - **Quick search** (Ctrl+Space): a small command bar that finds any open tab, favorite or pinned item by name or address.
 - **Keyboard shortcuts** for the panel and your first nine favorites.
 - Light and dark theme, following the system.
@@ -32,7 +32,7 @@ To update, pull or download again and press the reload button on the extension's
 
 ### Setup
 
-- **Favorites**: create a folder named exactly `Preferiti Arc` directly inside your bookmarks bar and put a few links in it. Without it, the Favorites row is hidden.
+- **Favorites**: drag a tab or a link onto the row at the top of the panel. The first drop creates the bookmark folder `Preferiti Arc` at the top of your bookmarks bar; reorder or remove favorites there in the bookmark manager.
 - **Pinned**: everything else in the bookmarks bar shows up as pinned.
 - **Left side**: Chromium decides which side the panel opens on. In BrowserOS or Chrome, go to *Settings → Appearance → Side panel* and pick *Show on left*.
 - Turn off the native vertical tabs if you use them, so the sidebar replaces them.
@@ -60,7 +60,7 @@ These come from the browser's extension API, not from this extension:
 
 ## Privacy
 
-No network requests, no accounts, no analytics. Everything lives in your own bookmarks, so uninstalling loses nothing. The only bookmarks the extension writes are the ones you create by dragging a tab. It never moves, renames or deletes existing ones.
+No network requests, no accounts, no analytics. Everything lives in your own bookmarks, so uninstalling loses nothing. The only bookmarks the extension writes are the ones you create by dragging (plus the `Preferiti Arc` folder on your first favorite). It never moves, renames or deletes existing ones.
 
 Permissions: `sidePanel`, `bookmarks`, `tabs`, `storage` (remembers expanded folders and tab links) and `favicon` (shows site icons).
 

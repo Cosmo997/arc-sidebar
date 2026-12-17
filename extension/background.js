@@ -1,7 +1,10 @@
 import { LinkMap } from "./lib/links.js";
 import { favoriteIndex, favoriteAt, singleFlight } from "./lib/commands.js";
+import { normalizeUrl } from "./lib/tree.js";
+import { displayHost } from "./lib/search.js";
 
 const BAR_ID = "1";
+const FAVORITES_NAME = "Preferiti Arc";
 
 // The worker can be killed at any time: state lives in storage.session and is
 // loaded lazily (once per worker lifetime) by every handler before use.
@@ -96,7 +99,38 @@ async function close({ bookmarkId }) {
   return {};
 }
 
-async function pinTab({ tabId, parentId, index }) {
+// The favorites folder, created at the top of the bookmarks bar on first use.
+// getChildren nodes have no `children` array: a folder is a node without url.
+async function favoritesFolder() {
+  const children = await chrome.bookmarks.getChildren(BAR_ID);
+  const found = children.find((c) => !c.url && c.title === FAVORITES_NAME);
+  if (found) return found.id;
+  const folder = await chrome.bookmarks.create({ parentId: BAR_ID, title: FAVORITES_NAME, index: 0 });
+  return folder.id;
+}
+// Two quick drops must not create two folders.
+const favoritesFolderOnce = singleFlight(favoritesFolder);
+
+async function dropParent({ parentId, favorites }) {
+  return favorites ? favoritesFolderOnce() : parentId;
+}
+
+// A link dragged in from a page or the address bar. It is not linked to a tab.
+async function pinUrl({ url, title, index, ...target }) {
+  const parentId = await dropParent(target);
+  if (!title) {
+    const nu = normalizeUrl(url);
+    const tab = (await chrome.tabs.query({})).find((t) => t.title && normalizeUrl(t.url || "") === nu);
+    title = tab ? tab.title : displayHost(url);
+  }
+  const props = { parentId, title, url };
+  if (index !== undefined) props.index = index;
+  const bookmark = await chrome.bookmarks.create(props);
+  return { bookmarkId: bookmark.id };
+}
+
+async function pinTab({ tabId, index, ...target }) {
+  const parentId = await dropParent(target);
   const tab = await chrome.tabs.get(tabId);
   const url = tab.url || tab.pendingUrl;
   if (!url) throw new Error("tab has no url yet");
@@ -121,6 +155,7 @@ const handlers = {
   open: openOnce,
   close,
   pinTab,
+  pinUrl,
   getLinks: async () => (await getLinks()).toJSON(),
 };
 

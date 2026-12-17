@@ -1,5 +1,6 @@
 import { splitBar, unpinnedTabs } from "../lib/tree.js";
 import { LinkMap } from "../lib/links.js";
+import { droppedLink } from "../lib/drop.js";
 
 const BAR_ID = "1";
 const FAVORITES_NAME = "Preferiti Arc";
@@ -11,9 +12,6 @@ const $tabs = document.getElementById("tabs");
 
 let windowId;
 let expanded = new Set();
-// The favorites section persists across renders: its drop handler is bound
-// once in init() and reads the current folder id.
-let favoritesFolderId = null;
 
 async function send(msg) {
   const res = await chrome.runtime.sendMessage(msg);
@@ -54,13 +52,17 @@ function closeButton(onClick) {
   return btn;
 }
 
-// getParentId is called at drop time so a long-lived node can track a changing folder id.
-function makeDropTarget(node, getParentId) {
+// Accepts tabs dragged from this panel and links dragged from a page or the
+// address bar. getTarget is called at drop time and returns the message fields
+// that say where the bookmark goes: { parentId } or { favorites: true }.
+function makeDropTarget(node, getTarget) {
   node.addEventListener("dragover", (e) => {
-    if (!e.dataTransfer.types.includes(TAB_MIME)) return;
+    const types = e.dataTransfer.types;
+    const isTab = types.includes(TAB_MIME);
+    if (!isTab && !types.includes("text/uri-list")) return;
     e.preventDefault();
     e.stopPropagation();
-    e.dataTransfer.dropEffect = "link";
+    if (isTab) e.dataTransfer.dropEffect = "link";
     node.classList.add("drop");
   });
   node.addEventListener("dragleave", (e) => {
@@ -68,14 +70,34 @@ function makeDropTarget(node, getParentId) {
   });
   node.addEventListener("drop", (e) => {
     node.classList.remove("drop");
-    const tabId = Number(e.dataTransfer.getData(TAB_MIME));
-    const parentId = getParentId();
-    if (!tabId || !parentId) return;
+    const dt = e.dataTransfer;
+    const target = getTarget();
+    const tabId = Number(dt.getData(TAB_MIME));
+    if (tabId) {
+      e.preventDefault();
+      e.stopPropagation();
+      act(send({ type: "pinTab", tabId, ...target }));
+      return;
+    }
+    const link = droppedLink({
+      uriList: dt.getData("text/uri-list"),
+      html: dt.getData("text/html"),
+      text: dt.getData("text/plain"),
+    });
+    if (!link) return;
     e.preventDefault();
     e.stopPropagation();
-    act(send({ type: "pinTab", tabId, parentId }));
+    act(send({ type: "pinUrl", ...link, ...target }));
   });
 }
+
+// A link dropped anywhere else would make Chromium load it in the panel itself.
+// Drop zones stop propagation, so these only see drags over the rest of the panel.
+document.addEventListener("dragover", (e) => {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = "none";
+});
+document.addEventListener("drop", (e) => e.preventDefault());
 
 function openBookmark(bookmarkId) {
   act(send({ type: "open", bookmarkId, windowId }));
@@ -101,13 +123,10 @@ function linkState(node, state) {
 }
 
 function renderFavorites(favFolder, state) {
-  if (!favFolder) {
-    $favorites.hidden = true;
-    $favorites.replaceChildren();
-    return;
-  }
+  // Always shown, so there is somewhere to drop the first favorite: the
+  // worker creates the folder on that first drop.
   const frag = document.createDocumentFragment();
-  const items = favFolder.children.filter((c) => c.url);
+  const items = favFolder ? favFolder.children.filter((c) => c.url) : [];
   for (const node of items) {
     const { tabId, cls } = linkState(node, state);
     const tile = el("div", ["tile", ...cls].join(" "));
@@ -117,7 +136,7 @@ function renderFavorites(favFolder, state) {
     tile.addEventListener("click", () => openBookmark(node.id));
     frag.appendChild(tile);
   }
-  if (items.length === 0) frag.appendChild(el("div", "hint", "Drop tabs here for Favorites"));
+  if (items.length === 0) frag.appendChild(el("div", "hint", "Drop tabs or links here for Favorites"));
   $favorites.replaceChildren(frag);
   $favorites.hidden = false;
 }
@@ -143,7 +162,7 @@ function renderNode(node, state) {
     setExpanded(node.id, !expanded.has(node.id));
     scheduleRender();
   });
-  makeDropTarget(row, () => node.id);
+  makeDropTarget(row, () => ({ parentId: node.id }));
   wrap.appendChild(row);
 
   if (isOpen) {
@@ -221,7 +240,6 @@ async function render() {
   renderFavorites(favFolder, state);
   renderPinned(pinned, state);
   renderTabs(unpinnedTabs(tabs, links.linkedTabIds()), state);
-  favoritesFolderId = favFolder ? favFolder.id : null;
 }
 
 // Re-rendering replaces the DOM: never do it mid-click or mid-drag, or the
@@ -278,7 +296,7 @@ async function init() {
   for (const ev of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered", "onImportEnded"]) {
     chrome.bookmarks[ev].addListener(scheduleRender);
   }
-  makeDropTarget($favorites, () => favoritesFolderId);
+  makeDropTarget($favorites, () => ({ favorites: true }));
   await render();
 }
 
