@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildEntries, filterEntries } from "../extension/lib/search.js";
+import { buildEntries, filterEntries, displayHost, sectionLabel } from "../extension/lib/search.js";
 
 const bm = (id, title = id, u = `https://${id.toLowerCase()}.com/`) => ({ id, title, url: u });
 const folder = (id, children) => ({ id, title: id, children });
@@ -61,4 +61,18 @@ test("empty query and limit", () => {
   const e = Array.from({ length: 60 }, (_, i) => named("t" + i));
   assert.equal(filterEntries(e, "").length, 50);
   assert.deepEqual(filterEntries(e, "", 5), e.slice(0, 5));
+});
+
+test("displayHost shows the bare domain", () => {
+  assert.equal(displayHost("https://www.figma.com/files/recent"), "figma.com");
+  assert.equal(displayHost("https://mail.google.com/"), "mail.google.com");
+  assert.equal(displayHost("chrome://extensions/"), "chrome://extensions");
+  assert.equal(displayHost("not a url"), "not a url");
+  assert.equal(displayHost(""), "");
+});
+
+test("sectionLabel names each group", () => {
+  assert.equal(sectionLabel({ type: "tab" }), "Open tabs");
+  assert.equal(sectionLabel({ type: "bookmark", section: "favorite" }), "Favorites");
+  assert.equal(sectionLabel({ type: "bookmark", section: "pinned" }), "Pinned");
 });

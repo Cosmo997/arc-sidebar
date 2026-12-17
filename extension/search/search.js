@@ -1,4 +1,4 @@
-import { buildEntries, filterEntries } from "../lib/search.js";
+import { buildEntries, filterEntries, displayHost, sectionLabel } from "../lib/search.js";
 
 const BAR_ID = "1";
 const $q = document.getElementById("q");
@@ -25,17 +25,38 @@ function el(tag, cls, text) {
   return n;
 }
 
+function actionLabel(e) {
+  if (e.type === "tab" || e.open) return "Switch to tab ↵";
+  return "Open ↵";
+}
+
 function render() {
   const frag = document.createDocumentFragment();
   if (shown.length === 0) frag.appendChild(el("li", "empty", "No results"));
+  let lastSection = null;
   shown.forEach((e, i) => {
+    const label = sectionLabel(e);
+    if (label !== lastSection) {
+      frag.appendChild(el("li", "section", label));
+      lastSection = label;
+    }
     const li = el("li", i === selected ? "result selected" : "result");
+    const icon = el("span", "icon");
     const img = el("img");
     img.src = faviconUrl(e.url);
     img.alt = "";
-    li.append(img, el("span", "title", e.title), el("span", "url", e.url));
+    icon.appendChild(img);
+    li.append(icon, el("span", "title", e.title));
     if (e.type === "bookmark" && e.open) li.appendChild(el("span", "dot"));
+    li.append(el("span", "host", displayHost(e.url)), el("span", "action", actionLabel(e)));
+    li.title = e.url;
     li.addEventListener("mousedown", (ev) => ev.preventDefault()); // keep focus in the input
+    li.addEventListener("mousemove", () => {
+      if (selected !== i) {
+        selected = i;
+        render();
+      }
+    });
     li.addEventListener("click", () => {
       selected = i;
       choose();
@@ -43,7 +64,7 @@ function render() {
     frag.appendChild(li);
   });
   $results.replaceChildren(frag);
-  $results.children[selected]?.scrollIntoView({ block: "nearest" });
+  $results.querySelector(".result.selected")?.scrollIntoView({ block: "nearest" });
 }
 
 function update() {

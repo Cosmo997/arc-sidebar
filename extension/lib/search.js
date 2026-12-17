@@ -33,3 +33,20 @@ export function filterEntries(entries, query, limit = 50) {
   }
   return out;
 }
+
+// "https://www.figma.com/files" -> "figma.com"; non-web URLs keep scheme and host.
+export function displayHost(url) {
+  try {
+    const u = new URL(url);
+    if (u.protocol === "http:" || u.protocol === "https:") return u.hostname.replace(/^www\./, "");
+    return u.protocol + "//" + u.host;
+  } catch {
+    return String(url || "");
+  }
+}
+
+const SECTION_LABELS = { favorite: "Favorites", pinned: "Pinned" };
+
+export function sectionLabel(entry) {
+  return entry.type === "tab" ? "Open tabs" : SECTION_LABELS[entry.section];
+}

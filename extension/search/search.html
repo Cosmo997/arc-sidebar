@@ -3,12 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="color-scheme" content="light dark">
-  <title>Search</title>
+  <title>Quick search</title>
   <link rel="stylesheet" href="search.css">
   <script type="module" src="search.js"></script>
 </head>
 <body>
-  <input id="q" type="text" autofocus autocomplete="off" spellcheck="false" placeholder="Search tabs and bookmarks">
+  <div class="bar">
+    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="M13 13l4 4"/></svg>
+    <input id="q" type="text" autofocus autocomplete="off" spellcheck="false" placeholder="Search tabs and bookmarks">
+  </div>
   <ul id="results"></ul>
+  <div class="hints">
+    <span><kbd>↑</kbd><kbd>↓</kbd>navigate</span>
+    <span><kbd>↵</kbd>open</span>
+    <span><kbd>esc</kbd>close</span>
+  </div>
 </body>
 </html>
